@@ -59,6 +59,10 @@ curl localhost:8080/races/R1/results
 m/min rounded half up to 2 decimals; `404` for an unknown race. A bird whose first arrival
 cannot be timed yet (power cut, no clock check yet) is left out until it can.
 
+`GET /races/{race_id}/report` explains the answer: the same results plus `withheld` birds with
+the reason (for example `arrival on timer T-L2 seq 12 follows a power_on with no clock_check yet`)
+and `not_arrived` birds.
+
 ## Code map
 
 | Path | What |

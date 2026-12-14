@@ -67,3 +67,25 @@ async fn race_without_arrivals_has_empty_results(app: Application) {
 async fn unknown_race_is_404(app: Application) {
     app.get("/races/nope/results").await.assert_not_found();
 }
+
+#[laravel::test]
+async fn report_explains_withheld_and_missing_birds(app: Application) {
+    let scenario = scenario();
+    let events = scenario["events"].as_array().unwrap();
+    for event in events.iter().filter(|e| e["type"] != "clock_check") {
+        app.post("/events").json(event.clone()).await.assert_successful();
+    }
+
+    let response = app.get("/races/R-2026-06-01/report").await;
+    response
+        .assert_ok()
+        .assert_json_path("race_id", "R-2026-06-01")
+        .assert_json_count_at("outcome.results", 4)
+        .assert_json_count_at("outcome.withheld", 2)
+        .assert_json_path("outcome.withheld.0.ring", "UA-26-0003")
+        .assert_json_path("outcome.not_arrived", json!(["UA-26-0007"]));
+    let reason = response.json()["outcome"]["withheld"][0]["reason"].as_str().unwrap().to_string();
+    assert!(reason.contains("T-L2") && reason.contains("clock_check"), "{reason}");
+
+    app.get("/races/nope/report").await.assert_not_found();
+}
