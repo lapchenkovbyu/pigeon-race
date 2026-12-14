@@ -138,3 +138,51 @@ async fn numeric_ids_are_stored_as_text(app: Application) {
     let timer = db::query!("SELECT timer_id FROM timer_events").scalar::<String>().await.unwrap();
     assert_eq!(timer.as_deref(), Some("7"));
 }
+
+#[laravel::test]
+async fn lenient_number_and_time_formats_are_accepted(app: Application) {
+    // Numbers sent as strings, a time without offset (read as UTC), padded loft keys.
+    app.post("/events")
+        .json(json!({
+            "type": "race", "race_id": "R1", "release_at": "2026-06-01T07:00:00",
+            "entries": [{ "ring": "A", "loft_id": "L1" }], "distances_m": { " L1 ": "60000" }
+        }))
+        .await
+        .assert_status(201);
+    app.post("/events")
+        .json(json!({ "type": "arrival", "timer_id": "T1", "seq": "1", "race_id": "R1", "ring": "A", "clock": "2026-06-01T07:50:00.000+00:00" }))
+        .await
+        .assert_status(201);
+
+    app.get("/races/R1/results")
+        .await
+        .assert_exact_json(json!([{ "ring": "A", "speed_m_per_min": 1200.0 }]));
+}
+
+#[laravel::test]
+async fn race_resent_with_entries_in_another_order_is_a_duplicate(app: Application) {
+    let race = |entries: serde_json::Value| {
+        json!({ "type": "race", "race_id": "R1", "release_at": "2026-06-01T07:00:00Z", "entries": entries, "distances_m": { "L1": 1000 } })
+    };
+    app.post("/events")
+        .json(race(json!([{ "ring": "A", "loft_id": "L1" }, { "ring": "B", "loft_id": "L1" }])))
+        .await
+        .assert_status(201);
+    app.post("/events")
+        .json(race(json!([{ "ring": "B", "loft_id": "L1" }, { "ring": "A", "loft_id": "L1" }])))
+        .await
+        .assert_ok();
+}
+
+#[laravel::test]
+async fn distances_must_be_positive_and_earthly(app: Application) {
+    for distance in [json!(0), json!(1e30), json!("far")] {
+        app.post("/events")
+            .json(json!({
+                "type": "race", "race_id": "R1", "release_at": "2026-06-01T07:00:00Z",
+                "entries": [], "distances_m": { "L1": distance }
+            }))
+            .await
+            .assert_unprocessable();
+    }
+}
