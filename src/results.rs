@@ -266,7 +266,7 @@ fn true_times(events: &[TimerEvent]) -> Vec<TimedEvent<'_>> {
 /// An entered ring maps to itself. A ring reachable from it through ring_replaced events
 /// (old -> new, chains included) maps to it as well. A ring reachable from two entered
 /// birds is ambiguous and maps to neither.
-fn ring_owners<'a>(entries: &'a [Entry], replacements: &'a [RingReplacement]) -> HashMap<&'a str, &'a str> {
+pub(crate) fn ring_owners<'a>(entries: &'a [Entry], replacements: &'a [RingReplacement]) -> HashMap<&'a str, &'a str> {
     let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
     for r in replacements {
         next.entry(r.old_ring.as_str()).or_default().push(r.new_ring.as_str());

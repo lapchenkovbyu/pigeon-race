@@ -63,6 +63,12 @@ cannot be timed yet (power cut, no clock check yet) is left out until it can.
 the reason (for example `arrival on timer T-L2 seq 12 follows a power_on with no clock_check yet`)
 and `not_arrived` birds.
 
+`GET /races/{race_id}/timers` settles one of the club's disputes, *whose loft cheats with
+time*: for each timer that recorded the race, the lofts it served and clock integrity
+findings (clock off before any power cut, clock set without a power cut, clock going
+backwards, power cut never checked, missing seq numbers). Advisory; results are not changed.
+Rules: [ASSUMPTIONS.md](ASSUMPTIONS.md) #15-17.
+
 ## Code map
 
 | Path | What |

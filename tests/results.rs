@@ -89,3 +89,35 @@ async fn report_explains_withheld_and_missing_birds(app: Application) {
 
     app.get("/races/nope/report").await.assert_not_found();
 }
+
+#[laravel::test]
+async fn timer_audit_points_at_the_loft_whose_clock_breaks_the_rules(app: Application) {
+    let scenario = scenario();
+    for event in scenario["events"].as_array().unwrap() {
+        app.post("/events").json(event.clone()).await.assert_successful();
+    }
+    // T-L1's clock was 10 minutes off before any power cut: its birds look 10 minutes faster.
+    app.post("/events")
+        .json(json!({ "type": "clock_check", "timer_id": "T-L1", "seq": 6, "clock": "2026-06-01T09:50:00Z", "true_time": "2026-06-01T10:00:00Z" }))
+        .await
+        .assert_status(201);
+
+    let response = app.get("/races/R-2026-06-01/timers").await;
+    response.assert_ok();
+    let body = response.json();
+    let timers = body["timers"].as_array().unwrap();
+    let by_id = |id: &str| timers.iter().find(|t| t["audit"]["timer_id"] == id).unwrap().clone();
+
+    let l1 = by_id("T-L1");
+    assert_eq!(l1["lofts"], json!(["L1"]));
+    assert_eq!(l1["audit"]["suspicious"], json!(true));
+    assert_eq!(l1["audit"]["findings"][0]["kind"], json!("clock_off_without_power_cut"));
+
+    // T-L2 lost power but the judge checked it: honest. T-L3's power cut was never checked.
+    assert_eq!(by_id("T-L2")["audit"]["suspicious"], json!(false));
+    assert_eq!(by_id("T-L2")["lofts"], json!(["L2"]));
+    assert_eq!(by_id("T-L3")["audit"]["findings"][0]["kind"], json!("power_cut_without_clock_check"));
+
+    // Advisory only: the protocol results are unchanged.
+    app.get("/races/R-2026-06-01/results").await.assert_exact_json(scenario["expected"].clone());
+}
