@@ -1,0 +1,250 @@
+{
+ "race_id": "R-2026-06-01",
+ "about": "Failure scenario used by tests/results.rs and scripts/verify.sh. Events are posted in this order. See tests/fixtures/README.md for the traps and the hand-computed answers.",
+ "events": [
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 5,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0999",
+   "clock": "2026-06-01T07:45:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 2,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0001",
+   "clock": "2026-06-01T07:48:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 2,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0001",
+   "clock": "2026-06-01T07:48:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 1,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0001",
+   "clock": "2026-06-01T06:40:00Z"
+  },
+  {
+   "type": "race",
+   "race_id": "R-2026-06-01",
+   "release_at": "2026-06-01T07:00:00Z",
+   "entries": [
+    {
+     "ring": "UA-26-0001",
+     "loft_id": "L1"
+    },
+    {
+     "ring": "UA-26-0002",
+     "loft_id": "L1"
+    },
+    {
+     "ring": "UA-26-0003",
+     "loft_id": "L2"
+    },
+    {
+     "ring": "UA-26-0004",
+     "loft_id": "L2"
+    },
+    {
+     "ring": "UA-26-0005",
+     "loft_id": "L3"
+    },
+    {
+     "ring": "UA-26-0006",
+     "loft_id": "L3"
+    },
+    {
+     "ring": "UA-26-0007",
+     "loft_id": "L1"
+    }
+   ],
+   "distances_m": {
+    "L1": 60000,
+    "L2": 75000,
+    "L3": 90000
+   }
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L2",
+   "seq": 12,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0003",
+   "clock": "2000-01-01T02:55:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L2",
+   "seq": 13,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0004",
+   "clock": "2000-01-01T03:07:30Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L2",
+   "seq": 10,
+   "race_id": "R-2026-05-25",
+   "ring": "UA-26-0003",
+   "clock": "2026-05-25T09:00:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 3,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0002",
+   "clock": "2026-06-01T07:52:30Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 4,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0001",
+   "clock": "2026-06-01T07:55:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L1",
+   "seq": 2,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0001",
+   "clock": "2026-06-01T07:48:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L3",
+   "seq": 2,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0006",
+   "clock": "2026-06-01T08:00:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L3",
+   "seq": 1,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-1005",
+   "clock": "2026-06-01T07:57:00Z"
+  },
+  {
+   "type": "arrival",
+   "timer_id": "T-L3",
+   "seq": 4,
+   "race_id": "R-2026-06-01",
+   "ring": "UA-26-0006",
+   "clock": "2000-01-01T00:30:00Z"
+  },
+  {
+   "type": "power_on",
+   "timer_id": "T-L3",
+   "seq": 3,
+   "clock": "2000-01-01T00:00:00Z"
+  },
+  {
+   "type": "race",
+   "race_id": "R-2026-06-01",
+   "release_at": "2026-06-01T07:00:00Z",
+   "entries": [
+    {
+     "ring": "UA-26-0001",
+     "loft_id": "L1"
+    },
+    {
+     "ring": "UA-26-0002",
+     "loft_id": "L1"
+    },
+    {
+     "ring": "UA-26-0003",
+     "loft_id": "L2"
+    },
+    {
+     "ring": "UA-26-0004",
+     "loft_id": "L2"
+    },
+    {
+     "ring": "UA-26-0005",
+     "loft_id": "L3"
+    },
+    {
+     "ring": "UA-26-0006",
+     "loft_id": "L3"
+    },
+    {
+     "ring": "UA-26-0007",
+     "loft_id": "L1"
+    }
+   ],
+   "distances_m": {
+    "L1": 60000,
+    "L2": 75000,
+    "L3": 90000
+   }
+  },
+  {
+   "type": "power_on",
+   "timer_id": "T-L2",
+   "seq": 11,
+   "clock": "2000-01-01T00:00:00Z"
+  },
+  {
+   "type": "clock_check",
+   "timer_id": "T-L2",
+   "seq": 14,
+   "clock": "2000-01-01T04:00:00Z",
+   "true_time": "2026-06-01T09:00:00Z"
+  },
+  {
+   "type": "ring_replaced",
+   "old_ring": "UA-26-0105",
+   "new_ring": "UA-26-1005"
+  },
+  {
+   "type": "ring_replaced",
+   "old_ring": "UA-26-0005",
+   "new_ring": "UA-26-0105"
+  },
+  {
+   "type": "ring_replaced",
+   "old_ring": "UA-26-0005",
+   "new_ring": "UA-26-0105"
+  }
+ ],
+ "expected": [
+  {
+   "ring": "UA-26-0005",
+   "speed_m_per_min": 1578.95
+  },
+  {
+   "ring": "UA-26-0006",
+   "speed_m_per_min": 1500.0
+  },
+  {
+   "ring": "UA-26-0003",
+   "speed_m_per_min": 1363.64
+  },
+  {
+   "ring": "UA-26-0001",
+   "speed_m_per_min": 1250.0
+  },
+  {
+   "ring": "UA-26-0002",
+   "speed_m_per_min": 1142.86
+  },
+  {
+   "ring": "UA-26-0004",
+   "speed_m_per_min": 1111.11
+  }
+ ]
+}
