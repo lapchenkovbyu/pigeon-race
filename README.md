@@ -107,7 +107,13 @@ Rules: [ASSUMPTIONS.md](ASSUMPTIONS.md) #15-17.
 
 - Start: 2026-12-14T09:30:19Z (first commit)
 - Hard stop: 2026-12-14T13:30:19Z
+- Work stopped: 2026-12-14T12:25:15Z, inside the timebox (this commit is the last one).
 - One branch and one PR per feature, merged with merge commits; history as it happened.
+
+Evidence at the stop:
+- `make test`: 44 passed on a fresh clone; CI green on amd64 and arm64 (`cargo test` + `verify.sh`).
+- `verify.sh` on a fresh clone: 10/10 PASS, including `docker compose down` + `up` persistence.
+- Simulator, about 2 hours with a 10 ms event delay: 5374 faulty races, 5374 `MATCH`, 0 `MISMATCH`.
 
 ## Not done / next steps
 
