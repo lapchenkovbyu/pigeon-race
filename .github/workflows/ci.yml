@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # Unit + integration tests, the same as `make test`.
+  test:
+    runs-on: ubuntu-latest
+    container: rust:1.100-bookworm
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pigeon
+          POSTGRES_PASSWORD: pigeon
+          POSTGRES_DB: pigeon
+        options: >-
+          --health-cmd "pg_isready -U pigeon -d pigeon" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://pigeon:pigeon@db:5432/pigeon_test
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+
+  # The end-to-end check a reviewer runs (`make verify`), natively on both architectures:
+  # this is the arm64 (Apple Silicon class) proof for the compose stack.
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/verify.sh
+      - if: always()
+        run: docker compose logs --tail 50
