@@ -1,0 +1,53 @@
+name: pigeon-race
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pigeon
+      POSTGRES_PASSWORD: pigeon
+      POSTGRES_DB: pigeon
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Not published on the host on purpose: only the app (and tests) talk to it.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pigeon -d pigeon"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://pigeon:pigeon@db:5432/pigeon
+      # Local-only placeholder; the app keeps no sessions or encrypted data.
+      APP_KEY: base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+      APP_URL: http://localhost:8080
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Integration tests: `make test` (runs cargo inside the official Rust image against the db service).
+  test:
+    profiles: ["test"]
+    image: rust:1.100-bookworm
+    working_dir: /src
+    environment:
+      DATABASE_URL: postgres://pigeon:pigeon@db:5432/pigeon_test
+      CARGO_BUILD_JOBS: "4"
+    volumes:
+      - .:/src
+      - cargo-registry:/usr/local/cargo/registry
+      - test-target:/src/target
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["nice", "-n", "10", "cargo", "test", "--locked"]
+
+volumes:
+  pgdata:
+  cargo-registry:
+  test-target:
