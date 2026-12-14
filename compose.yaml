@@ -30,6 +30,18 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Fake loft timers: keeps posting races with faults while the app runs and logs
+  # MATCH/MISMATCH against its own independently computed answer (`make logs`).
+  simulator:
+    build: ./simulator
+    environment:
+      APP_URL: http://app:8080
+      SIM_EVENT_DELAY_MS: ${SIM_EVENT_DELAY_MS:-150}
+      SIM_RACE_PAUSE_S: ${SIM_RACE_PAUSE_S:-15}
+    depends_on:
+      - app
+    restart: unless-stopped
+
   # Integration tests: `make test` (runs cargo inside the official Rust image against the db service).
   test:
     profiles: ["test"]
