@@ -63,6 +63,19 @@ about results has a unit test in `src/results.rs` (test name in brackets).
 14. **Missing data.** Unknown race -> `404`. A race with no arrivals -> `[]`. A bird whose loft
     has no distance is withheld. A duplicate line in `entries` counts once (first wins).
 
+## Extra dispute: whose loft cheats with time (GET /races/{race_id}/timers)
+
+15. The task's clock facts are used as integrity rules for every timer that recorded the race.
+    Breaking one makes the timer `suspicious`: clock off by more than 5 s before any power cut
+    (`clock_off_without_power_cut`), two checks in one segment more than 5 s apart
+    (`clock_changed_without_power_cut`), clock lower than at the previous seq with no power_on
+    between (`clock_went_backwards`), a power cut never followed by a clock check
+    (`power_cut_without_clock_check`). Missing seq numbers are reported (`seq_gap`) but are not
+    suspicious: they may still be in transit. 5 s allows for a judge reading a clock by hand.
+16. The audit is advisory. It never changes results: rule 8 already ignores a segment-0 check,
+    and disqualifying a loft is the club's decision, not the software's.
+17. A timer is linked to lofts only through the entered birds it recorded in this race.
+
 ## Not decided (would ask the club)
 
 - **Race corrections.** First version wins; a changed race answers 409. Alternative: accept

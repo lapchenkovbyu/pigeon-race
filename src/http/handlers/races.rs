@@ -1,6 +1,6 @@
 //! GET /races/{race_id}/results: load the stored facts for one race and compute on read.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use laravel::db;
 use laravel::prelude::*;
@@ -8,6 +8,7 @@ use laravel::time::Timestamp;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::audit;
 use crate::results::{self, Entry, Outcome, Race, RingReplacement, TimerEvent, TimerEventKind};
 
 #[derive(db::FromRow)]
@@ -66,6 +67,47 @@ fn not_found() -> Response {
 /// Loads every fact that can affect `race_id` and computes the outcome; `None` if the race
 /// event has not arrived (yet).
 pub async fn outcome(race_id: &str) -> laravel::Result<Option<Outcome>> {
+    Ok(load(race_id).await?.map(|facts| results::compute(&facts.race, &facts.events, &facts.replacements)))
+}
+
+/// "Whose loft cheats with time?": clock integrity of every timer that recorded this race,
+/// with the lofts whose entered birds it recorded. Advisory; results are not changed.
+pub async fn timers(Params(race_id): Params<String>) -> laravel::Result<Response> {
+    let Some(facts) = load(&race_id).await? else {
+        return Ok(not_found());
+    };
+
+    let owners = results::ring_owners(&facts.race.entries, &facts.replacements);
+    let loft_of: HashMap<&str, &str> =
+        facts.race.entries.iter().map(|e| (e.ring.as_str(), e.loft_id.as_str())).collect();
+
+    let timers: Vec<_> = audit::audit(&facts.events)
+        .into_iter()
+        .map(|timer| {
+            let lofts: BTreeSet<&str> = facts
+                .events
+                .iter()
+                .filter(|e| e.timer_id == timer.timer_id)
+                .filter_map(|e| match &e.kind {
+                    TimerEventKind::Arrival { race_id: r, ring } if *r == race_id => owners.get(ring.as_str()),
+                    _ => None,
+                })
+                .filter_map(|entered| loft_of.get(entered).copied())
+                .collect();
+            json!({ "lofts": lofts, "audit": timer })
+        })
+        .collect();
+
+    Ok(Json(json!({ "race_id": race_id, "tolerance_seconds": audit::TOLERANCE_SECONDS, "timers": timers })).into_response())
+}
+
+struct Facts {
+    race: Race,
+    events: Vec<TimerEvent>,
+    replacements: Vec<RingReplacement>,
+}
+
+async fn load(race_id: &str) -> laravel::Result<Option<Facts>> {
     let Some(row) = db::query!("SELECT release_at, entries, distances_m FROM races WHERE race_id = {race_id}")
         .select_one_as::<RaceRow>()
         .await?
@@ -103,7 +145,7 @@ pub async fn outcome(race_id: &str) -> laravel::Result<Option<Outcome>> {
         .map(|r| RingReplacement { old_ring: r.old_ring, new_ring: r.new_ring })
         .collect::<Vec<_>>();
 
-    Ok(Some(results::compute(&race, &events, &replacements)))
+    Ok(Some(Facts { race, events, replacements }))
 }
 
 fn to_event(row: TimerEventRow) -> Option<TimerEvent> {

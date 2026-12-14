@@ -97,4 +97,5 @@ Short ADRs. Each: context, decision, why, cost.
 - UI, authentication, rate limiting (local club service; the task does not grade UI).
 - Projections/caching (not needed at club scale, see #2).
 - Timer-to-loft binding (not in the protocol; `ASSUMPTIONS.md` "Not decided").
-- Weather and "most reliable bird" disputes: one dispute closed well first.
+- Weather and "most reliable bird" disputes: one extra dispute closed well instead
+  ("whose loft cheats with time", `GET /races/{id}/timers`, advisory only).
