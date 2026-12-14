@@ -172,13 +172,16 @@ pub fn compute(race: &Race, timer_events: &[TimerEvent], replacements: &[RingRep
 /// value like 1234.565 never turns into 1234.56 through binary floating point.
 pub fn speed_m_per_min(distance_m: f64, flight_micros: Micros) -> f64 {
     debug_assert!(flight_micros > 0);
-    let distance_mm = (distance_m * 1000.0).round() as i128;
+    let distance_mm = (distance_m * 1000.0).round() as i128; // `as` saturates, never wraps
     // speed * 100 = distance_mm / 1000 * 60_000_000 / flight_micros * 100
-    let numerator = distance_mm * 6_000_000;
     let denominator = flight_micros as i128;
-    let hundredths = (2 * numerator + denominator) / (2 * denominator);
+    let hundredths = distance_mm
+        .checked_mul(12_000_000) // 2 * numerator, for half-up rounding
+        .and_then(|twice| twice.checked_add(denominator))
+        .map(|twice| twice / (2 * denominator));
 
-    hundredths as f64 / 100.0
+    // Ingest caps distances far below this; overflow can only mean garbage input.
+    hundredths.map_or(f64::MAX, |h| h as f64 / 100.0)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -197,7 +200,7 @@ struct TimedEvent<'a> {
 /// Turns timer clocks into true times.
 ///
 /// Each timer's events, in seq order, split into segments at every power_on. Before the
-/// first power_on the clock is right (offset 0, unless a clock_check says otherwise). After
+/// first power_on the clock is right (offset 0). After
 /// a power_on, the first clock_check of that segment gives `true_time - clock`, which holds
 /// for the whole segment because the clock runs at the right speed. A segment with no
 /// clock_check yet leaves its events untimed.
@@ -215,8 +218,10 @@ fn true_times(events: &[TimerEvent]) -> Vec<TimedEvent<'_>> {
 
         // Segment number of each event, and the offset of each segment.
         let mut segment_of = Vec::with_capacity(timer.len());
+        // Segment 0 is settled: the clock is right until the first power cut, so a clock_check
+        // there (a judge's reading a second or two off) does not shift the timer.
         let mut offsets: Vec<Option<Micros>> = vec![Some(0)];
-        let mut checked = vec![false];
+        let mut checked = vec![true];
         for event in &timer {
             if matches!(event.kind, TimerEventKind::PowerOn) {
                 offsets.push(None);
@@ -454,6 +459,24 @@ mod tests {
         ];
 
         assert_eq!(placings(&compute(&race, &events, &[])), [("A", 1200.0)]);
+    }
+
+    #[test]
+    fn clock_check_before_any_power_on_does_not_move_a_correct_clock() {
+        // The task says the clock is right until the first power cut; a judge reading two
+        // seconds apart (reaction time) must not shift every arrival of the season.
+        let race = race(&[("A", "L1")], &[("L1", 60_000.0)]);
+        let events = [
+            arrival("T1", 1, "A", "2026-06-01T07:50:00Z"),
+            clock_check("T1", 2, "2026-06-01T09:00:00Z", "2026-06-01T09:00:02Z"),
+        ];
+
+        assert_eq!(placings(&compute(&race, &events, &[])), [("A", 1200.0)]);
+    }
+
+    #[test]
+    fn absurd_distance_does_not_overflow() {
+        assert_eq!(speed_m_per_min(1e30, 1), f64::MAX);
     }
 
     #[test]

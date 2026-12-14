@@ -22,11 +22,12 @@ enum Event {
         race_id: String,
         release_at: String,
         entries: Vec<EntryIn>,
-        distances_m: BTreeMap<String, f64>,
+        distances_m: BTreeMap<String, Value>,
     },
     Arrival {
         #[serde(deserialize_with = "id")]
         timer_id: String,
+        #[serde(deserialize_with = "seq")]
         seq: i64,
         #[serde(deserialize_with = "id")]
         race_id: String,
@@ -37,12 +38,14 @@ enum Event {
     PowerOn {
         #[serde(deserialize_with = "id")]
         timer_id: String,
+        #[serde(deserialize_with = "seq")]
         seq: i64,
         clock: String,
     },
     ClockCheck {
         #[serde(deserialize_with = "id")]
         timer_id: String,
+        #[serde(deserialize_with = "seq")]
         seq: i64,
         clock: String,
         true_time: String,
@@ -55,7 +58,7 @@ enum Event {
     },
 }
 
-#[derive(Debug, Deserialize, serde::Serialize)]
+#[derive(Debug, Deserialize, serde::Serialize, PartialEq, Eq, PartialOrd, Ord)]
 struct EntryIn {
     #[serde(deserialize_with = "id")]
     ring: String,
@@ -75,6 +78,35 @@ fn id<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
         return Err(serde::de::Error::custom("id must not be empty"));
     }
     Ok(value)
+}
+
+/// `seq` as a JSON integer, or an integer in a string (`"12"`).
+fn seq<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
+    match Value::deserialize(deserializer)? {
+        Value::Number(n) => n.as_i64().ok_or_else(|| serde::de::Error::custom("seq must be an integer")),
+        Value::String(s) => s.trim().parse().map_err(|_| serde::de::Error::custom("seq must be an integer")),
+        other => Err(serde::de::Error::custom(format!("seq must be an integer, got {other}"))),
+    }
+}
+
+/// Longest plausible distance in metres (10 000 km); also keeps the speed arithmetic far from overflow.
+const MAX_DISTANCE_M: f64 = 10_000_000.0;
+
+/// Loft keys trimmed like ids; values as JSON numbers or numeric strings, positive and plausible.
+fn distances(raw: BTreeMap<String, Value>) -> Result<BTreeMap<String, f64>, String> {
+    raw.into_iter()
+        .map(|(loft, value)| {
+            let metres = match &value {
+                Value::Number(n) => n.as_f64(),
+                Value::String(s) => s.trim().parse::<f64>().ok(),
+                _ => None,
+            };
+            match metres {
+                Some(m) if m.is_finite() && m > 0.0 && m <= MAX_DISTANCE_M => Ok((loft.trim().to_string(), m)),
+                _ => Err(format!("distances_m.{loft} must be a positive number of metres, up to {MAX_DISTANCE_M}")),
+            }
+        })
+        .collect()
 }
 
 pub async fn store(body: Bytes) -> laravel::Result<Response> {
@@ -106,10 +138,15 @@ fn conflict(message: &str) -> Response {
     (StatusCode::CONFLICT, Json(json!({ "error": message }))).into_response()
 }
 
+/// ISO 8601 with an offset (`Z`, `+00:00`, fractions allowed). The protocol says times are
+/// UTC, so a time without an offset is read as UTC instead of being rejected.
 fn time(field: &str, value: &str) -> Result<Timestamp, String> {
+    let value = value.trim();
     value
         .parse::<Timestamp>()
-        .map_err(|_| format!("{field} must be an ISO 8601 time with a UTC offset, like 2026-06-01T07:12:30Z"))
+        .ok()
+        .or_else(|| format!("{value}Z").parse::<Timestamp>().ok())
+        .ok_or_else(|| format!("{field} must be an ISO 8601 UTC time, like 2026-06-01T07:12:30Z"))
 }
 
 fn seq_ok(seq: i64) -> Result<(), String> {
@@ -124,9 +161,10 @@ async fn validate_and_store(event: Event) -> laravel::Result<Result<Response, St
                 Ok(t) => t,
                 Err(e) => return Ok(Err(e)),
             };
-            if let Some((loft, _)) = distances_m.iter().find(|(_, d)| !d.is_finite() || **d <= 0.0) {
-                return Ok(Err(format!("distances_m.{loft} must be a positive number of metres")));
-            }
+            let distances_m = match distances(distances_m) {
+                Ok(d) => d,
+                Err(e) => return Ok(Err(e)),
+            };
             store_race(race_id, release_at, entries, distances_m).await?
         }
         Event::Arrival { timer_id, seq, race_id, ring, clock } => {
@@ -171,9 +209,11 @@ async fn validate_and_store(event: Event) -> laravel::Result<Result<Response, St
 async fn store_race(
     race_id: String,
     release_at: Timestamp,
-    entries: Vec<EntryIn>,
+    mut entries: Vec<EntryIn>,
     distances_m: BTreeMap<String, f64>,
 ) -> laravel::Result<Response> {
+    // Entry order carries no meaning; sorting makes a reordered resend a duplicate, not a conflict.
+    entries.sort();
     let entries = serde_json::to_value(&entries)?;
     let distances = serde_json::to_value(&distances_m)?;
 
