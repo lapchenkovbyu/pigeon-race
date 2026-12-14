@@ -388,6 +388,8 @@ mod tests {
         assert_eq!(speed_m_per_min(1000.0, 7 * 60_000_000), 142.86);
         // 1234.565 m in 1 minute is exactly halfway -> 1234.57 (floats would give 1234.56)
         assert_eq!(speed_m_per_min(1234.565, 60_000_000), 1234.57);
+        // The example in ASSUMPTIONS.md: 75 km in 6400 s = 703.125 -> 703.13.
+        assert_eq!(speed_m_per_min(75_000.0, 6_400_000_000), 703.13);
         // Fractional seconds count.
         assert_eq!(speed_m_per_min(1000.0, 59_500_000), 1008.4);
     }
