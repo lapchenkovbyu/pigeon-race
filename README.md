@@ -12,7 +12,9 @@ a Python timer simulator. Why: [DECISIONS.md](DECISIONS.md). Rules and judgment 
 
 ## Run it
 
-Needs Docker (with Compose) on amd64 or arm64. Nothing else.
+Needs Docker with Compose v2, on amd64 or arm64 (CI runs the stack on both). `make` is
+only a shortcut; every target's plain command is shown below. `scripts/verify.sh` also needs
+bash and curl (on Windows: Git Bash or WSL).
 
 ```sh
 docker compose up -d --build     # or: make up      (first build compiles Rust: a few minutes)
@@ -28,14 +30,33 @@ checks the app's answer against its own).
 ## Verify and test
 
 ```sh
-make verify   # ./scripts/verify.sh: compose up, post the failure scenario in phases,
-              # compare with hand-computed answers, compose down + up, check data survived
-make test     # cargo test in the Rust image against the compose PostgreSQL:
-              # unit tests for every result rule + HTTP integration tests
+make verify   # = ./scripts/verify.sh: compose up, post the failure scenario in phases,
+              #   compare with hand-computed answers, compose down + up, check data survived
+make test     # = docker compose --profile test run --rm test
+              #   cargo test in the Rust image against the compose PostgreSQL (first run
+              #   compiles for a few minutes; each test gets its own migrated database)
 ```
 
-`make verify` prints one PASS/FAIL line per check. The scenario and its hand-computed
-answers: [tests/fixtures/README.md](tests/fixtures/README.md).
+`make test` runs 44 tests: 29 unit tests (every result and audit rule, `src/results.rs`,
+`src/audit.rs`) and 15 HTTP integration tests (`tests/`). The scenario and its hand-computed
+answers: [tests/fixtures/README.md](tests/fixtures/README.md). Expected `make verify` output:
+
+```text
+  PASS  phase 1: every event (with retries, shuffled) answers 2xx
+  PASS  phase 1: no made-up speeds before the clock_check and ring_replaced arrive
+  PASS  phase 2: late clock_check and ring_replaced answer 2xx
+  PASS  phase 2: late events correct the results (hand-computed answer)
+  PASS  retry storm: every event again answers 200 duplicate
+  PASS  retry storm: results unchanged
+  PASS  malformed event answers 422
+  PASS  same timer_id+seq with different content answers 409
+  PASS  unknown race answers 404
+  PASS  data survived restart: results unchanged
+==> verify OK
+```
+
+`verify.sh` restarts the stack (down + up) for the persistence check; data is kept. GitHub
+Actions runs `cargo test` and `verify.sh` on every PR, on amd64 and arm64 runners.
 
 ## API
 
@@ -90,4 +111,20 @@ Rules: [ASSUMPTIONS.md](ASSUMPTIONS.md) #15-17.
 
 ## Not done / next steps
 
-Filled in at the end of the timebox.
+Core protocol, tests, simulator, verify script, docs and one extra dispute are done. Not done,
+in the order we would do it next:
+
+1. **Race corrections.** A changed `race` answers 409 and the first version stays. Next: accept
+   the latest version until `release_at` (needs the club's process; `ASSUMPTIONS.md`).
+2. **Timer-to-loft binding.** The protocol has none, so an arrival on another loft's timer
+   counts. Next: register timers per loft and flag (not count) foreign arrivals.
+3. **Authentication of senders.** Anyone who can reach port 8080 can post events. Next: a
+   token per timer and for the club, checked in a middleware.
+4. **Simulator does not inject cheating timers**, so the `/timers` audit is covered only by
+   unit and integration tests, not by the long-running simulation.
+5. **Scale.** Results are computed on every read from the involved timers' full history
+   (milliseconds at club scale). For a federation: a per-race projection rebuilt on relevant
+   events, with `results::compute` kept as the single source of truth.
+6. **Other disputes** (most reliable bird, weather) and any UI: deliberately left out.
+7. **Missing `power_on` detection.** A gap in `seq` is reported by the audit but does not hold
+   back results.

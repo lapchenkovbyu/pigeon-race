@@ -8,7 +8,8 @@ Short ADRs. Each: context, decision, why, cost.
   (a timer silent for hours sends everything at once) and must be cheap to run all season on
   a club's small box.
 - **Decision.** Rust + `laravel-rust` 0.3 (Axum/Tokio underneath), PostgreSQL driver only.
-- **Why.** We benchmarked 23 framework variants ourselves before this task (minimal
+- **Why.** We benchmarked 23 framework variants ourselves before this task (our own
+  benchmark, not part of this repo; numbers quoted from its report: minimal
   Twitter-like API, 90 % reads by primary key / 10 % inserts, PostgreSQL 17, 1 CPU core and
   1 GB per app, wrk2 with 64 connections, 3 runs each, ThinkPad T14 i7-10610U):
 
@@ -89,8 +90,9 @@ Short ADRs. Each: context, decision, why, cost.
 
 - **Decision.** Only official multi-arch images (`rust:1.100-bookworm`, `debian:bookworm-slim`,
   `postgres:17-alpine`, `python:3.12-slim`); the binary is compiled inside the build stage.
-- **Cost.** Not built for arm64 on our machine: that needs QEMU binfmt installed system-wide,
-  which we did not do on a shared machine. Nothing in the build is architecture-specific.
+- **Proof.** GitHub Actions builds and runs the whole compose stack plus `verify.sh` on a
+  native `ubuntu-24.04-arm` runner as well as on amd64 (first green run: PR #11). We did not
+  build arm64 locally: that needs QEMU binfmt installed system-wide on a shared machine.
 
 ## 8. Left out on purpose
 
