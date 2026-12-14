@@ -50,6 +50,15 @@ pub async fn results(Params(race_id): Params<String>) -> laravel::Result<Respons
     })
 }
 
+/// Everything behind the results, for the club's disputes: who is listed, who is withheld and
+/// why (e.g. a power cut with no clock check yet), and who has not arrived.
+pub async fn report(Params(race_id): Params<String>) -> laravel::Result<Response> {
+    Ok(match outcome(&race_id).await? {
+        Some(outcome) => Json(json!({ "race_id": race_id, "outcome": outcome })).into_response(),
+        None => not_found(),
+    })
+}
+
 fn not_found() -> Response {
     (StatusCode::NOT_FOUND, Json(json!({ "error": "race not found" }))).into_response()
 }
